@@ -271,29 +271,30 @@ export function ProductsView({
         ) : (
           filtered.map((p) => (
             <div className="product-row" key={p.id}>
-              <div className="product-identity">
+              <div className="product-info">
                 <div className="product-title-line">
                   <span className="product-name">{p.name}</span>
                   <span className="kind-tag">{kindLabel(p.type)}</span>
+                  {renderStatus(p)}
                 </div>
-                <span className="product-id mono">{p.id}</span>
+                <div className="product-meta-line">
+                  <span className="product-id mono">{p.id}</span>
+                  <span className="meta-sep" aria-hidden="true">·</span>
+                  <div className="product-versions mono">
+                    <span className={p.installed ? "" : "version-muted"}>
+                      {p.installed ?? "—"}
+                    </span>
+                    {p.status === "update_available" && p.latest ? (
+                      <>
+                        <ArrowRight size={13} style={{ color: "var(--text-muted)" }} />
+                        <span className="version-new">{p.latest}</span>
+                      </>
+                    ) : p.installed === null && p.latest ? (
+                      <span className="version-muted">({p.latest})</span>
+                    ) : null}
+                  </div>
+                </div>
               </div>
-
-              <div className="product-versions mono">
-                <span className={p.installed ? "" : "version-muted"}>
-                  {p.installed ?? "—"}
-                </span>
-                {p.status === "update_available" && p.latest ? (
-                  <>
-                    <ArrowRight size={13} style={{ color: "var(--text-muted)" }} />
-                    <span className="version-new">{p.latest}</span>
-                  </>
-                ) : p.installed === null && p.latest ? (
-                  <span className="version-muted">({p.latest})</span>
-                ) : null}
-              </div>
-
-              <div className="product-status-cell">{renderStatus(p)}</div>
 
               <div className="product-actions">
                 {p.installed === null && p.status !== "error" && (
