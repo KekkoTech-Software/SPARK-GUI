@@ -20,7 +20,21 @@ SPARK GUI is a lightweight desktop app built with **Tauri v2**, **React**, and *
 
 ### Install & Update
 
-Always install and update SPARK GUI through SPARK itself:
+**One command (installs SPARK CLI if missing, then SPARK GUI):**
+
+*macOS and Linux*
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install-gui.sh | sh
+```
+
+*Windows 10 and 11*
+
+```powershell
+powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install-gui.ps1 | Out-String | iex"
+```
+
+If you already have SPARK installed:
 
 ```sh
 spark install spark-gui
@@ -69,7 +83,21 @@ SPARK GUI è un'applicazione desktop leggera realizzata con **Tauri v2**, **Reac
 
 ### Installazione e aggiornamento
 
-Installa e aggiorna sempre SPARK GUI tramite SPARK stesso:
+**Un solo comando (installa SPARK CLI se manca, poi SPARK GUI):**
+
+*macOS e Linux*
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install-gui.sh | sh
+```
+
+*Windows 10 e 11*
+
+```powershell
+powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install-gui.ps1 | Out-String | iex"
+```
+
+Se hai già installato SPARK:
 
 ```sh
 spark install spark-gui
