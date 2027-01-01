@@ -23,4 +23,13 @@ describe("i18n", () => {
     expect(formatReleaseDate(null, "en")).toBeNull();
     expect(formatReleaseDate("not-a-date", "it")).toBeNull();
   });
+
+  it("formats current-year copyright", () => {
+    expect(formatMessage("it", "aboutCopyright", { year: 2027 })).toBe(
+      "Copyright © 2027 KekkoTech Software",
+    );
+    expect(formatMessage("en", "aboutCopyright", { year: 2027 })).toBe(
+      "Copyright © 2027 KekkoTech Software",
+    );
+  });
 });

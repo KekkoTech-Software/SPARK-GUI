@@ -25,13 +25,13 @@ SPARK GUI is a lightweight desktop app built with **Tauri v2**, **React**, and *
 *macOS and Linux*
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install-gui.sh | sh
+curl -fsSL https://downloads.kekkotech.com/spark/install-gui.sh | sh
 ```
 
 *Windows 10 and 11*
 
 ```powershell
-powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install-gui.ps1 | Out-String | iex"
+powershell -c "curl.exe -fsSL https://downloads.kekkotech.com/spark/install-gui.ps1 | Out-String | iex"
 ```
 
 If you already have SPARK installed:
@@ -88,13 +88,13 @@ SPARK GUI è un'applicazione desktop leggera realizzata con **Tauri v2**, **Reac
 *macOS e Linux*
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install-gui.sh | sh
+curl -fsSL https://downloads.kekkotech.com/spark/install-gui.sh | sh
 ```
 
 *Windows 10 e 11*
 
 ```powershell
-powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install-gui.ps1 | Out-String | iex"
+powershell -c "curl.exe -fsSL https://downloads.kekkotech.com/spark/install-gui.ps1 | Out-String | iex"
 ```
 
 Se hai già installato SPARK:

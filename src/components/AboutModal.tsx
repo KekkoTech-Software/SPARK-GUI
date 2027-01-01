@@ -87,7 +87,7 @@ export function AboutModal({
           </button>
 
           <div className="about-footer-meta">
-            <div>{t("aboutCopyright")}</div>
+            <div>{formatMessage(locale, "aboutCopyright", { year: new Date().getFullYear() })}</div>
             <div>{t("aboutLicense")}</div>
           </div>
         </div>

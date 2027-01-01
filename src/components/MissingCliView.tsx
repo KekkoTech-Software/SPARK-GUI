@@ -4,10 +4,9 @@ import { formatMessage } from "../i18n";
 import type { Locale, SparkInfo } from "../types";
 import { SparkMark } from "./SparkMark";
 
-const UNIX_CMD =
-  "curl -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install.sh | sh";
+const UNIX_CMD = "curl -fsSL https://downloads.kekkotech.com/spark/install.sh | sh";
 const WIN_CMD =
-  'powershell -c "curl.exe -fsSL https://raw.githubusercontent.com/KekkoTech-Software/SPARK/main/install.ps1 | Out-String | iex"';
+  'powershell -c "curl.exe -fsSL https://downloads.kekkotech.com/spark/install.ps1 | Out-String | iex"';
 
 interface MissingCliViewProps {
   info: SparkInfo;
