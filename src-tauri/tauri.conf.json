@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "SPARK GUI",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "identifier": "tech.kekko.spark-gui",
   "mainBinaryName": "kts-spark-gui",
   "build": {
@@ -30,6 +30,8 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
+    "publisher": "KekkoTech Software",
+    "copyright": "Copyright © 2026-2027 KekkoTech Software",
     "shortDescription": "Graphical interface for SPARK",
     "longDescription": "Install, update and manage KekkoTech programs through the SPARK CLI.",
     "icon": [

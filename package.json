@@ -1,6 +1,7 @@
 {
   "name": "kts-spark-gui",
-  "version": "0.1.1",
+  "version": "0.2.0",
+  "date": "2027-01-01",
   "private": true,
   "type": "module",
   "description": "Graphical interface for SPARK (Software Packages And Releases Keeper) by KekkoTech Software",

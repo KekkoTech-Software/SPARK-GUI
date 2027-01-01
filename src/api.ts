@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  AutoupdateChange,
   OutputEvent,
   ProductList,
   SettingsSnapshot,
@@ -21,6 +22,8 @@ export const api = {
   setAutorun: (on: boolean) => invoke<TaskHandle>("set_autorun", { on }),
   setAutoupdate: (id: string, enabled: boolean, beta: boolean) =>
     invoke<TaskHandle>("set_autoupdate", { id, enabled, beta }),
+  applySettingsBatch: (autorun: boolean | null, updates: AutoupdateChange[]) =>
+    invoke<void>("apply_settings_batch", { autorun, updates }),
   installProduct: (id: string, version: string | null, beta: boolean) =>
     invoke<TaskHandle>("install_product", { id, version, beta }),
   updateProducts: (ids: string[], all: boolean, beta: boolean) =>
@@ -34,4 +37,6 @@ export const api = {
     listen<OutputEvent>("spark://output", (event) => handler(event.payload)),
   onTask: (handler: (e: TaskEvent) => void): Promise<UnlistenFn> =>
     listen<TaskEvent>("spark://task", (event) => handler(event.payload)),
+  onOpenAbout: (handler: () => void): Promise<UnlistenFn> =>
+    listen<void>("spark://open-about", () => handler()),
 };

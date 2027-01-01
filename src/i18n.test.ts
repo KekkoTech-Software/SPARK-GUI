@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MESSAGES, formatMessage } from "./i18n";
+import { MESSAGES, formatMessage, formatReleaseDate } from "./i18n";
 
 describe("i18n", () => {
   it("keeps identical keys between English and Italian", () => {
@@ -15,5 +15,12 @@ describe("i18n", () => {
     expect(formatMessage("it", "autorunDesc", { minutes: 30 })).toContain(
       "30 minuti",
     );
+  });
+
+  it("formats ISO release dates for EN and IT", () => {
+    expect(formatReleaseDate("2027-01-01", "it")).toContain("2027");
+    expect(formatReleaseDate("2027-01-01", "en")).toContain("January");
+    expect(formatReleaseDate(null, "en")).toBeNull();
+    expect(formatReleaseDate("not-a-date", "it")).toBeNull();
   });
 });

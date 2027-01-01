@@ -2,10 +2,18 @@ export interface SparkInfo {
   found: boolean;
   path: string | null;
   version: string | null;
+  version_date: string | null;
   supports_json: boolean;
   os: string;
   arch: string;
   gui_version: string;
+  gui_version_date: string;
+}
+
+export interface AutoupdateChange {
+  id: string;
+  enabled: boolean;
+  beta: boolean;
 }
 
 export type ProductStatus =

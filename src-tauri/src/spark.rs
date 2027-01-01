@@ -5,25 +5,36 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
 
 static NEXT_TASK_ID: AtomicU64 = AtomicU64::new(1);
 const LOG_TAIL_BYTES: usize = 64 * 1024;
+const SPARK_RELEASE_API: &str = "https://api.github.com/repos/KekkoTech-Software/SPARK/releases/tags";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SparkInfo {
     pub found: bool,
     pub path: Option<String>,
     pub version: Option<String>,
+    pub version_date: Option<String>,
     pub supports_json: bool,
     pub os: String,
     pub arch: String,
     pub gui_version: String,
+    pub gui_version_date: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AutoupdateChange {
+    pub id: String,
+    pub enabled: bool,
+    pub beta: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -120,11 +131,118 @@ pub fn empty_info() -> SparkInfo {
         found: false,
         path: None,
         version: None,
+        version_date: None,
         supports_json: false,
         os: env::consts::OS.to_string(),
         arch: env::consts::ARCH.to_string(),
         gui_version: env!("CARGO_PKG_VERSION").to_string(),
+        gui_version_date: env!("SPARK_GUI_VERSION_DATE").to_string(),
     }
+}
+
+fn app_cache_dir() -> PathBuf {
+    if cfg!(windows) {
+        let base = env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(user_home);
+        base.join("SPARK-GUI-cache")
+    } else if cfg!(target_os = "macos") {
+        user_home().join("Library/Caches/tech.kekko.spark-gui")
+    } else {
+        user_home().join(".cache/kts-spark-gui")
+    }
+}
+
+fn format_utc_date(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    // Howard Hinnant's civil-from-days algorithm.
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+fn is_iso_date(text: &str) -> bool {
+    let b = text.as_bytes();
+    b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b.iter()
+            .enumerate()
+            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+}
+
+fn extract_published_date(json_text: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(json_text).ok()?;
+    let raw = v["published_at"].as_str()?;
+    let date = raw.get(..10)?;
+    is_iso_date(date).then(|| date.to_string())
+}
+
+fn spark_version_date(bin: &Path, version: &str) -> Option<String> {
+    if validate_version(version).is_ok() {
+        let cache_file = app_cache_dir().join(format!("spark-date-{version}"));
+        if let Ok(cached) = fs::read_to_string(&cache_file) {
+            let trimmed = cached.trim();
+            if is_iso_date(trimmed) {
+                return Some(trimmed.to_string());
+            }
+        }
+        let url = format!("{SPARK_RELEASE_API}/v{version}");
+        let mut cmd = Command::new("curl");
+        cmd.args([
+            "-fsSL",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--connect-timeout",
+            "5",
+            "--max-time",
+            "8",
+            "-A",
+            concat!("spark-gui/", env!("CARGO_PKG_VERSION")),
+        ]);
+        let token = env::var("GITHUB_TOKEN").ok().filter(|t| !t.is_empty());
+        if token.is_some() {
+            cmd.args(["-H", "@-"]).stdin(Stdio::piped());
+        } else {
+            cmd.stdin(Stdio::null());
+        }
+        cmd.arg(&url).stdout(Stdio::piped()).stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            std::os::windows::process::CommandExt::creation_flags(&mut cmd, CREATE_NO_WINDOW);
+        }
+        if let Ok(mut child) = cmd.spawn() {
+            if let (Some(tok), Some(mut stdin)) = (token, child.stdin.take()) {
+                let _ = writeln!(stdin, "Authorization: Bearer {tok}");
+            }
+            if let Ok(out) = child.wait_with_output()
+                && out.status.success()
+                && let Some(date) = extract_published_date(&String::from_utf8_lossy(&out.stdout))
+            {
+                let _ = fs::create_dir_all(app_cache_dir());
+                let _ = fs::write(&cache_file, &date);
+                return Some(date);
+            }
+        }
+    }
+    // Offline fallback: binary modification date (UTC).
+    let modified = fs::metadata(bin).ok()?.modified().ok()?;
+    let secs = modified
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_else(|_| SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default())
+        .as_secs();
+    Some(format_utc_date(secs))
 }
 
 fn user_home() -> PathBuf {
@@ -259,6 +377,7 @@ pub fn spark_info() -> SparkInfo {
             .to_string();
         if !ver.is_empty() {
             info.supports_json = version_at_least(&ver, 0, 6);
+            info.version_date = spark_version_date(&bin, &ver);
             info.version = Some(ver);
         }
     }
@@ -663,6 +782,59 @@ pub fn read_autorun_log() -> Result<String, String> {
     Ok(String::from_utf8_lossy(slice).into_owned())
 }
 
+pub fn apply_settings_batch(
+    busy: Arc<AtomicBool>,
+    autorun: Option<bool>,
+    updates: Vec<AutoupdateChange>,
+) -> Result<(), String> {
+    let bin = require_spark()?;
+    if busy
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("Another SPARK operation is already running".to_string());
+    }
+    let _guard = BusyGuard(busy);
+
+    if let Some(on) = autorun {
+        let flag = if on {
+            "--autorun-true"
+        } else {
+            "--autorun-false"
+        };
+        let out = spark_command(&bin)
+            .args(["settings", flag])
+            .output()
+            .map_err(|e| format!("Failed to run spark: {e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            return Err(err.trim().to_string());
+        }
+    }
+
+    for item in updates {
+        validate_product_id(&item.id)?;
+        let mut args = vec!["settings".to_string(), item.id];
+        if item.enabled {
+            args.push("--autoupdate".to_string());
+            if item.beta {
+                args.push("--beta".to_string());
+            }
+        } else {
+            args.push("--autoupdate-false".to_string());
+        }
+        let out = spark_command(&bin)
+            .args(&args)
+            .output()
+            .map_err(|e| format!("Failed to run spark: {e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            return Err(err.trim().to_string());
+        }
+    }
+    Ok(())
+}
+
 pub fn spawn_task(
     app: AppHandle,
     busy: Arc<AtomicBool>,
@@ -1014,5 +1186,16 @@ mod tests {
         assert!(version_at_least("0.6.0", 0, 6));
         assert!(version_at_least("1.0.0", 0, 6));
         assert!(!version_at_least("0.5.1", 0, 6));
+    }
+
+    #[test]
+    fn parses_release_dates() {
+        let sample = r#"{"tag_name":"v0.6.0","published_at":"2027-01-01T11:42:30Z"}"#;
+        assert_eq!(extract_published_date(sample).as_deref(), Some("2027-01-01"));
+        assert_eq!(extract_published_date(r#"{"published_at":"bad"}"#), None);
+        assert_eq!(format_utc_date(0), "1970-01-01");
+        assert_eq!(format_utc_date(1_735_689_600), "2025-01-01");
+        assert!(is_iso_date("2027-01-01"));
+        assert!(!is_iso_date("2027/01/01"));
     }
 }

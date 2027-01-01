@@ -1,6 +1,6 @@
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, Info, Moon, RefreshCw, Sun } from "lucide-react";
 import { formatMessage } from "../i18n";
-import type { Locale, SettingsSnapshot } from "../types";
+import type { Locale, SettingsSnapshot, Theme } from "../types";
 
 interface SettingsViewProps {
   settings: SettingsSnapshot | null;
@@ -8,6 +8,10 @@ interface SettingsViewProps {
   loading: boolean;
   busy: boolean;
   locale: Locale;
+  theme: Theme;
+  onChangeLocale: (next: Locale) => void;
+  onChangeTheme: (next: Theme) => void;
+  onOpenAbout: () => void;
   onRefresh: () => void;
   onReloadLog: () => void;
   onToggleAutorun: (next: boolean) => void;
@@ -20,6 +24,10 @@ export function SettingsView({
   loading,
   busy,
   locale,
+  theme,
+  onChangeLocale,
+  onChangeTheme,
+  onOpenAbout,
   onRefresh,
   onReloadLog,
   onToggleAutorun,
@@ -38,6 +46,10 @@ export function SettingsView({
           <p className="view-subtitle">{t("settingsSubtitle")}</p>
         </div>
         <div className="header-actions">
+          <button type="button" className="btn" onClick={onOpenAbout}>
+            <Info size={14} />
+            <span>{t("aboutButton")}</span>
+          </button>
           <button
             type="button"
             className="btn"
@@ -49,6 +61,54 @@ export function SettingsView({
           </button>
         </div>
       </header>
+
+      <section className="section-block">
+        <h2 className="section-heading">{t("appearanceTitle")}</h2>
+        <p className="section-desc">{t("appearanceDesc")}</p>
+        <div className="list-frame">
+          <div className="setting-row">
+            <div style={{ fontWeight: 600 }}>{t("languageLabel")}</div>
+            <div className="segmented" role="group" aria-label={t("languageLabel")}>
+              <button
+                type="button"
+                className={`seg-btn ${locale === "it" ? "active" : ""}`}
+                onClick={() => onChangeLocale("it")}
+              >
+                Italiano
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${locale === "en" ? "active" : ""}`}
+                onClick={() => onChangeLocale("en")}
+              >
+                English
+              </button>
+            </div>
+          </div>
+
+          <div className="setting-row">
+            <div style={{ fontWeight: 600 }}>{t("themeLabel")}</div>
+            <div className="segmented" role="group" aria-label={t("themeLabel")}>
+              <button
+                type="button"
+                className={`seg-btn ${theme === "dark" ? "active" : ""}`}
+                onClick={() => onChangeTheme("dark")}
+              >
+                <Moon size={13} />
+                <span>{t("themeDark")}</span>
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${theme === "light" ? "active" : ""}`}
+                onClick={() => onChangeTheme("light")}
+              >
+                <Sun size={13} />
+                <span>{t("themeLight")}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {!settings ? (
         <div className="list-frame">

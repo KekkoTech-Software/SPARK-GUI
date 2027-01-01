@@ -101,6 +101,31 @@ export const MESSAGES = {
     busyNotice: "Another SPARK operation is currently running.",
     errorPrefix: "Error",
     dismiss: "Dismiss",
+    aboutTitle: "About SPARK GUI",
+    aboutGuiVersion: "SPARK GUI",
+    aboutCliVersion: "SPARK (CLI)",
+    aboutReleaseDate: "Release date",
+    aboutDateUnknown: "Unavailable",
+    aboutNotInstalled: "Not installed",
+    aboutCopyright: "Copyright © 2026–2027 KekkoTech Software",
+    aboutLicense: "Licensed under GPL-2.0-only",
+    aboutOpenSite: "Open kekko.tech/spark",
+    aboutButton: "About",
+    appearanceTitle: "Appearance & Language",
+    appearanceDesc: "Choose the interface language and color theme.",
+    languageLabel: "Language",
+    themeLabel: "Theme",
+    onboardingTitle: "Welcome to SPARK GUI",
+    onboardingSubtitle:
+      "Set up your language, appearance, and automatic updates in one place. You can change these anytime in Settings.",
+    onboardingLanguageTitle: "Language",
+    onboardingThemeTitle: "Theme",
+    onboardingUpdatesTitle: "Background & automatic updates",
+    onboardingUpdatesDesc:
+      "Keep your KekkoTech programs up to date automatically at login and every {minutes} minutes.",
+    onboardingSkip: "Skip",
+    onboardingStart: "Get started",
+    onboardingSaving: "Saving...",
   },
   it: {
     appSubtitle: "Pacchetti e Release",
@@ -202,6 +227,31 @@ export const MESSAGES = {
     busyNotice: "Un'altra operazione SPARK è già in corso.",
     errorPrefix: "Errore",
     dismiss: "Chiudi",
+    aboutTitle: "Informazioni su SPARK GUI",
+    aboutGuiVersion: "SPARK GUI",
+    aboutCliVersion: "SPARK (CLI)",
+    aboutReleaseDate: "Data versione",
+    aboutDateUnknown: "Non disponibile",
+    aboutNotInstalled: "Non installata",
+    aboutCopyright: "Copyright © 2026–2027 KekkoTech Software",
+    aboutLicense: "Licenza GPL-2.0-only",
+    aboutOpenSite: "Apri kekko.tech/spark",
+    aboutButton: "Info",
+    appearanceTitle: "Aspetto e lingua",
+    appearanceDesc: "Scegli la lingua dell'interfaccia e il tema colore.",
+    languageLabel: "Lingua",
+    themeLabel: "Tema",
+    onboardingTitle: "Benvenuto in SPARK GUI",
+    onboardingSubtitle:
+      "Imposta lingua, aspetto e aggiornamenti automatici in un unico passaggio. Potrai modificare tutto in qualsiasi momento dalle Impostazioni.",
+    onboardingLanguageTitle: "Lingua",
+    onboardingThemeTitle: "Tema",
+    onboardingUpdatesTitle: "Background e aggiornamenti automatici",
+    onboardingUpdatesDesc:
+      "Mantieni aggiornati automaticamente i programmi KekkoTech all'accesso e ogni {minutes} minuti.",
+    onboardingSkip: "Salta",
+    onboardingStart: "Inizia",
+    onboardingSaving: "Salvataggio...",
   },
 } as const;
 
@@ -230,4 +280,19 @@ export function formatMessage(
     }
   }
   return text;
+}
+
+export function formatReleaseDate(
+  isoDate: string | null | undefined,
+  locale: Locale,
+): string | null {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
 }

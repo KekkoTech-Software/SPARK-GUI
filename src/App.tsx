@@ -19,6 +19,8 @@ import { ActivityView } from "./components/ActivityView";
 import { VersionsModal } from "./components/VersionsModal";
 import { ConfirmModal } from "./components/ConfirmModal";
 import { TaskBar } from "./components/TaskBar";
+import { AboutModal } from "./components/AboutModal";
+import { OnboardingView } from "./components/OnboardingView";
 
 type ConfirmState =
   | { kind: "uninstall"; product: ProductItem }
@@ -48,6 +50,11 @@ function nowStamp(): string {
 export default function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [locale, setLocale] = useState<Locale>(detectLocale);
+  const [onboarded, setOnboarded] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    return window.localStorage.getItem("spark-gui-onboarded") === "1";
+  });
+  const [showAbout, setShowAbout] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>("products");
 
   const [info, setInfo] = useState<SparkInfo | null>(null);
@@ -146,6 +153,33 @@ export default function App() {
   useEffect(() => {
     void checkCli();
   }, [checkCli]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowAbout(false);
+        setVersionsProduct(null);
+        setConfirmState(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void api.onOpenAbout(() => {
+      if (active) setShowAbout(true);
+    }).then((fn) => {
+      if (active) unlisten = fn;
+      else fn();
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     const cleanups: Array<() => void> = [];
@@ -335,18 +369,58 @@ export default function App() {
     }
   };
 
+  const completeOnboarding = () => {
+    window.localStorage.setItem("spark-gui-onboarded", "1");
+    setOnboarded(true);
+    void loadSettings();
+    void loadProducts(betaRef.current, false);
+  };
+
   if (!info) {
     return null;
   }
 
   if (!info.found) {
     return (
-      <MissingCliView
-        info={info}
-        locale={locale}
-        checking={checkingInfo}
-        onRecheck={() => void checkCli()}
-      />
+      <>
+        <MissingCliView
+          info={info}
+          locale={locale}
+          checking={checkingInfo}
+          onRecheck={() => void checkCli()}
+        />
+        {showAbout && (
+          <AboutModal
+            info={info}
+            cliVersion={cliVersion}
+            locale={locale}
+            onClose={() => setShowAbout(false)}
+          />
+        )}
+      </>
+    );
+  }
+
+  if (!onboarded) {
+    return (
+      <>
+        <OnboardingView
+          locale={locale}
+          theme={theme}
+          settings={settings}
+          onChangeLocale={setLocale}
+          onChangeTheme={setTheme}
+          onComplete={completeOnboarding}
+        />
+        {showAbout && (
+          <AboutModal
+            info={info}
+            cliVersion={cliVersion}
+            locale={locale}
+            onClose={() => setShowAbout(false)}
+          />
+        )}
+      </>
     );
   }
 
@@ -359,10 +433,8 @@ export default function App() {
         running={busy}
         info={info}
         cliVersion={cliVersion}
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
         locale={locale}
-        onToggleLocale={() => setLocale((prev) => (prev === "en" ? "it" : "en"))}
+        onOpenAbout={() => setShowAbout(true)}
       />
 
       <div className="main-column">
@@ -414,6 +486,10 @@ export default function App() {
               loading={loadingSettings}
               busy={busy}
               locale={locale}
+              theme={theme}
+              onChangeLocale={setLocale}
+              onChangeTheme={setTheme}
+              onOpenAbout={() => setShowAbout(true)}
               onRefresh={() => void loadSettings()}
               onReloadLog={() => void reloadLog()}
               onToggleAutorun={(next) => void runAction(() => api.setAutorun(next))}
@@ -491,6 +567,14 @@ export default function App() {
           }
           onConfirm={() => void handleConfirm()}
           onCancel={() => setConfirmState(null)}
+        />
+      )}
+      {showAbout && (
+        <AboutModal
+          info={info}
+          cliVersion={cliVersion}
+          locale={locale}
+          onClose={() => setShowAbout(false)}
         />
       )}
     </div>

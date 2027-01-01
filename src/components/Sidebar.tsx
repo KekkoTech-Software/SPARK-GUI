@@ -1,7 +1,7 @@
-import { ExternalLink, Globe, Moon, Package, Settings, Sun, Terminal } from "lucide-react";
+import { ExternalLink, Package, Settings, Terminal } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { formatMessage } from "../i18n";
-import type { Locale, SparkInfo, TabId, Theme } from "../types";
+import type { Locale, SparkInfo, TabId } from "../types";
 import { SparkMark } from "./SparkMark";
 
 interface SidebarProps {
@@ -11,10 +11,8 @@ interface SidebarProps {
   running: boolean;
   info: SparkInfo;
   cliVersion: string | null;
-  theme: Theme;
-  onToggleTheme: () => void;
   locale: Locale;
-  onToggleLocale: () => void;
+  onOpenAbout: () => void;
 }
 
 export function Sidebar({
@@ -24,10 +22,8 @@ export function Sidebar({
   running,
   info,
   cliVersion,
-  theme,
-  onToggleTheme,
   locale,
-  onToggleLocale,
+  onOpenAbout,
 }: SidebarProps) {
   const t = (key: Parameters<typeof formatMessage>[1]) => formatMessage(locale, key);
 
@@ -81,7 +77,12 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-footer">
-        <div className="version-pills">
+        <button
+          type="button"
+          className="version-card-btn"
+          onClick={onOpenAbout}
+          title={t("aboutTitle")}
+        >
           <div className="version-row">
             <span>{t("guiLabel")}</span>
             <span className="mono">{info.gui_version}</span>
@@ -90,18 +91,7 @@ export function Sidebar({
             <span>{t("cliLabel")}</span>
             <span className="mono">{cliVersion ?? info.version ?? "—"}</span>
           </div>
-        </div>
-
-        <div className="footer-controls">
-          <button type="button" className="chip-btn" onClick={onToggleTheme}>
-            {theme === "dark" ? <Sun size={13} /> : <Moon size={13} />}
-            <span>{theme === "dark" ? t("themeLight") : t("themeDark")}</span>
-          </button>
-          <button type="button" className="chip-btn" onClick={onToggleLocale}>
-            <Globe size={13} />
-            <span>{locale.toUpperCase()}</span>
-          </button>
-        </div>
+        </button>
 
         <button
           type="button"
