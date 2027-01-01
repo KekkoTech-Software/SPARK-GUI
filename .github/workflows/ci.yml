@@ -77,13 +77,13 @@ jobs:
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           npx tauri build --target universal-apple-darwin --bundles app
-          mkdir -p dist
+          mkdir -p release-dist
           APP_DIR="src-tauri/target/universal-apple-darwin/release/bundle/macos"
           test -d "$APP_DIR/SPARK GUI.app"
-          ditto -c -k --sequesterRsrc --keepParent "$APP_DIR/SPARK GUI.app" "dist/SPARK-GUI-${VERSION}-mac.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_DIR/SPARK GUI.app" "release-dist/SPARK-GUI-${VERSION}-mac.zip"
           # Verify CFBundleShortVersionString matches SPARK expectation
           mkdir -p verify
-          ditto -xk "dist/SPARK-GUI-${VERSION}-mac.zip" verify
+          ditto -xk "release-dist/SPARK-GUI-${VERSION}-mac.zip" verify
           PLIST_VER="$(plutil -extract CFBundleShortVersionString raw "verify/SPARK GUI.app/Contents/Info.plist")"
           echo "CFBundleShortVersionString=$PLIST_VER"
           test "$PLIST_VER" = "$VERSION"
@@ -93,17 +93,17 @@ jobs:
       - if: matrix.name == 'windows'
         run: |
           npx tauri build --config src-tauri/tauri.windows.conf.json --bundles nsis
-          mkdir -p dist
+          mkdir -p release-dist
           SETUP=$(find src-tauri/target/release/bundle/nsis -maxdepth 1 -name '*.exe' | head -n 1)
           echo "Found installer: $SETUP"
           test -n "$SETUP"
-          cp "$SETUP" "dist/KTS.SPARK.GUI.Setup.exe"
+          cp "$SETUP" "release-dist/KTS.SPARK.GUI.Setup.exe"
       - if: matrix.name == 'windows'
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:VERSION
-          $installer = (Resolve-Path 'dist\KTS.SPARK.GUI.Setup.exe').Path
+          $installer = (Resolve-Path 'release-dist\KTS.SPARK.GUI.Setup.exe').Path
           Start-Process -FilePath $installer -ArgumentList '/S' -Wait
           Start-Sleep -Seconds 2
           $entries = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
@@ -143,7 +143,7 @@ jobs:
             libssl-dev \
             libgtk-3-dev
           npx tauri build --bundles deb
-          mkdir -p dist repack tar-stage/"kts-spark-gui-${VERSION}"
+          mkdir -p release-dist repack tar-stage/"kts-spark-gui-${VERSION}"
           SRC_DEB=$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)
           echo "Found deb: $SRC_DEB"
           test -n "$SRC_DEB"
@@ -176,21 +176,21 @@ jobs:
           sed -i "s|^Architecture:.*|Architecture: ${{ matrix.deb_arch }}|" repack/DEBIAN/control
           cat repack/DEBIAN/control
 
-          OUT_DEB="dist/kts-spark-gui_${VERSION}_${{ matrix.deb_arch }}.deb"
+          OUT_DEB="release-dist/kts-spark-gui_${VERSION}_${{ matrix.deb_arch }}.deb"
           dpkg-deb --root-owner-group -b repack "$OUT_DEB"
           dpkg-deb -f "$OUT_DEB" Package Version Architecture
 
           # Build tar.gz matching SPARK's --strip-components=1 layout
           cp "repack/opt/SPARK GUI/kts-spark-gui" "tar-stage/kts-spark-gui-${VERSION}/kts-spark-gui"
           chmod 755 "tar-stage/kts-spark-gui-${VERSION}/kts-spark-gui"
-          OUT_TAR="dist/kts-spark-gui-${VERSION}${{ matrix.tar_suffix }}.tar.gz"
+          OUT_TAR="release-dist/kts-spark-gui-${VERSION}${{ matrix.tar_suffix }}.tar.gz"
           tar -czf "$OUT_TAR" -C tar-stage "kts-spark-gui-${VERSION}"
           tar -tzf "$OUT_TAR"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
-          path: dist
+          path: release-dist
 
   release:
     needs: build
@@ -200,12 +200,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: dist
+          path: release-dist
           merge-multiple: true
       - name: Verify all 6 SPARK package assets exist
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          cd dist
+          cd release-dist
           ls -la
           for f in \
             "SPARK-GUI-${VERSION}-mac.zip" \
@@ -223,6 +223,6 @@ jobs:
         run: |
           pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" && exit 0
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "SPARK GUI ${GITHUB_REF_NAME#v}" --generate-notes $pre
+          gh release create "$GITHUB_REF_NAME" release-dist/* --repo "$GITHUB_REPOSITORY" --title "SPARK GUI ${GITHUB_REF_NAME#v}" --generate-notes $pre
         env:
           GH_TOKEN: ${{ github.token }}
