@@ -1,0 +1,36 @@
+{
+  "name": "kts-spark-gui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Graphical interface for SPARK (Software Packages And Releases Keeper) by KekkoTech Software",
+  "license": "GPL-2.0-only",
+  "homepage": "https://kekko.tech/spark",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KekkoTech-Software/SPARK-GUI.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
+    "@tauri-apps/plugin-opener": "^2.2.7",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.3"
+  }
+}

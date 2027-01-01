@@ -1,0 +1,228 @@
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev
+      - run: rustup update stable && rustup default stable
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos, os: macos-latest }
+          - { name: windows, os: windows-latest }
+          - { name: linux-x64, os: ubuntu-latest, deb_arch: amd64, tar_suffix: "" }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, deb_arch: arm64, tar_suffix: "-arm64" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: rustup update stable && rustup default stable
+      - name: Verify version matches tag
+        run: |
+          export VERSION="${GITHUB_REF_NAME#v}"
+          node -e "
+            const fs = require('fs');
+            const v = process.env.VERSION;
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+            const conf = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8')).version;
+            const cargo = fs.readFileSync('src-tauri/Cargo.toml', 'utf8').match(/^version\s*=\s*\"([^\"]+)\"/m)?.[1];
+            if (pkg !== v || conf !== v || cargo !== v) {
+              console.error({ tag: v, pkg, conf, cargo });
+              process.exit(1);
+            }
+          "
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+      - run: npm ci
+
+      # macOS universal app zip
+      - if: matrix.name == 'macos'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          npx tauri build --target universal-apple-darwin --bundles app
+          mkdir -p dist
+          APP_DIR="src-tauri/target/universal-apple-darwin/release/bundle/macos"
+          test -d "$APP_DIR/SPARK GUI.app"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_DIR/SPARK GUI.app" "dist/SPARK-GUI-${VERSION}-mac.zip"
+          # Verify CFBundleShortVersionString matches SPARK expectation
+          mkdir -p verify
+          ditto -xk "dist/SPARK-GUI-${VERSION}-mac.zip" verify
+          PLIST_VER="$(plutil -extract CFBundleShortVersionString raw "verify/SPARK GUI.app/Contents/Info.plist")"
+          echo "CFBundleShortVersionString=$PLIST_VER"
+          test "$PLIST_VER" = "$VERSION"
+          rm -rf verify
+
+      # Windows x64 NSIS setup + SPARK registry smoke test
+      - if: matrix.name == 'windows'
+        run: |
+          npx tauri build --config src-tauri/tauri.windows.conf.json --bundles nsis
+          mkdir -p dist
+          SETUP=$(find src-tauri/target/release/bundle/nsis -maxdepth 1 -name '*.exe' | head -n 1)
+          echo "Found installer: $SETUP"
+          test -n "$SETUP"
+          cp "$SETUP" "dist/KTS.SPARK.GUI.Setup.exe"
+      - if: matrix.name == 'windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:VERSION
+          $installer = (Resolve-Path 'dist\KTS.SPARK.GUI.Setup.exe').Path
+          Start-Process -FilePath $installer -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 2
+          $entries = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
+            Where-Object { $_.DisplayName -eq 'SPARK GUI' -or $_.DisplayName -eq "SPARK GUI $version" }
+          if (-not $entries) {
+            throw "SPARK GUI not found in Uninstall registry"
+          }
+          $entry = $entries | Select-Object -First 1
+          Write-Host "DisplayName=$($entry.DisplayName)"
+          Write-Host "DisplayVersion=$($entry.DisplayVersion)"
+          Write-Host "QuietUninstallString=$($entry.QuietUninstallString)"
+          if ($entry.DisplayVersion -ne $version) {
+            throw "Expected DisplayVersion=$version, got $($entry.DisplayVersion)"
+          }
+          if (-not $entry.QuietUninstallString) {
+            throw "QuietUninstallString is missing"
+          }
+          # Parse quoted exe + args exactly as SPARK does
+          if ($entry.QuietUninstallString -match '^"([^"]+)"\s*(.*)$') {
+            $exe = $Matches[1]
+            $args = $Matches[2]
+            Start-Process -FilePath $exe -ArgumentList $args -Wait
+          } else {
+            throw "Unexpected QuietUninstallString format: $($entry.QuietUninstallString)"
+          }
+          Start-Sleep -Seconds 2
+
+      # Linux (.deb and .tar.gz for x64 & arm64)
+      - if: startsWith(matrix.name, 'linux-')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev
+          npx tauri build --bundles deb
+          mkdir -p dist repack tar-stage/"kts-spark-gui-${VERSION}"
+          SRC_DEB=$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)
+          echo "Found deb: $SRC_DEB"
+          test -n "$SRC_DEB"
+          dpkg-deb -R "$SRC_DEB" repack
+
+          # Relocate binary to /opt/SPARK GUI/kts-spark-gui to match SPARK's is_open() check
+          mkdir -p "repack/opt/SPARK GUI" "repack/usr/bin"
+          if [ -f repack/usr/bin/kts-spark-gui ]; then
+            mv repack/usr/bin/kts-spark-gui "repack/opt/SPARK GUI/kts-spark-gui"
+          else
+            BIN=$(find repack -type f -name 'kts-spark-gui' | head -n 1)
+            test -n "$BIN"
+            mv "$BIN" "repack/opt/SPARK GUI/kts-spark-gui"
+          fi
+          chmod 755 "repack/opt/SPARK GUI/kts-spark-gui"
+          ln -sf "/opt/SPARK GUI/kts-spark-gui" repack/usr/bin/kts-spark-gui
+
+          # Update .desktop Exec path
+          for d in repack/usr/share/applications/*.desktop; do
+            if [ -f "$d" ]; then
+              sed -i 's|^Exec=.*|Exec="/opt/SPARK GUI/kts-spark-gui" %U|' "$d"
+              cat "$d"
+            fi
+          done
+
+          # Normalize Package name & Debian version (~ for prerelease)
+          DEB_VERSION="${VERSION//-/\~}"
+          sed -i "s|^Package:.*|Package: kts-spark-gui|" repack/DEBIAN/control
+          sed -i "s|^Version:.*|Version: ${DEB_VERSION}|" repack/DEBIAN/control
+          sed -i "s|^Architecture:.*|Architecture: ${{ matrix.deb_arch }}|" repack/DEBIAN/control
+          cat repack/DEBIAN/control
+
+          OUT_DEB="dist/kts-spark-gui_${VERSION}_${{ matrix.deb_arch }}.deb"
+          dpkg-deb --root-owner-group -b repack "$OUT_DEB"
+          dpkg-deb -f "$OUT_DEB" Package Version Architecture
+
+          # Build tar.gz matching SPARK's --strip-components=1 layout
+          cp "repack/opt/SPARK GUI/kts-spark-gui" "tar-stage/kts-spark-gui-${VERSION}/kts-spark-gui"
+          chmod 755 "tar-stage/kts-spark-gui-${VERSION}/kts-spark-gui"
+          OUT_TAR="dist/kts-spark-gui-${VERSION}${{ matrix.tar_suffix }}.tar.gz"
+          tar -czf "$OUT_TAR" -C tar-stage "kts-spark-gui-${VERSION}"
+          tar -tzf "$OUT_TAR"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Verify all 6 SPARK package assets exist
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          cd dist
+          ls -la
+          for f in \
+            "SPARK-GUI-${VERSION}-mac.zip" \
+            "KTS.SPARK.GUI.Setup.exe" \
+            "kts-spark-gui_${VERSION}_arm64.deb" \
+            "kts-spark-gui_${VERSION}_amd64.deb" \
+            "kts-spark-gui-${VERSION}-arm64.tar.gz" \
+            "kts-spark-gui-${VERSION}.tar.gz"; do
+            test -f "$f" || { echo "Missing required asset: $f"; exit 1; }
+          done
+          sha256sum * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      - name: Publish GitHub Release
+        run: |
+          pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" && exit 0
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "SPARK GUI ${GITHUB_REF_NAME#v}" --generate-notes $pre
+        env:
+          GH_TOKEN: ${{ github.token }}
